@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Neon Siber Çekirdek: Beat Blade</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #020208;
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    touch-action: none;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+  #game-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    max-width: 600px;
+    max-height: 900px;
+    background: #04040e;
+    overflow: hidden;
+    transform: translateZ(0);
+  }
+  canvas { width: 100%; height: 100%; display: block; }
+  .ui-layer {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 800;
+    gap: 4px;
+    font-size: 0.8rem;
+  }
+  .hud-stat {
+    background: rgba(10, 15, 30, 0.85);
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 242, 254, 0.3);
+  }
+  .pause-btn {
+    pointer-events: auto;
+    background: rgba(255, 0, 127, 0.2);
+    border: 1.5px solid #ff007f;
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .pause-btn:active { transform: scale(0.92); }
+  .fever-bar-container {
+    width: 100%;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    margin-top: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 0, 127, 0.4);
+  }
+  .fever-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #00f2fe, #ff007f, #ffe600);
+    transition: width 0.1s ease;
+  }
+  .hud-track {
+    background: rgba(255, 0, 127, 0.18);
+    border: 1px solid #ff007f;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    color: #ff77bc;
+    text-align: center;
+    margin-top: 4px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-shadow: 0 0 8px rgba(255, 0, 127, 0.6);
+  }
+  .hud-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: auto;
+  }
+  .ult-btn {
+    background: rgba(0, 242, 254, 0.15);
+    border: 2px solid #00f2fe;
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-weight: 800;
+    font-size: 0.75rem;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: 0.15s;
+    box-shadow: 0 0 10px rgba(0, 242, 254, 0.3);
+  }
+  .ult-btn:active { transform: scale(0.92); }
+  .ult-btn.ready {
+    background: linear-gradient(135deg, #00f2fe, #ff007f);
+    border-color: #fff;
+    box-shadow: 0 0 20px rgba(255, 0, 127, 0.8);
+    animation: ultGlow 1s infinite alternate;
+  }
+  @keyframes ultGlow {
+    0% { transform: scale(1); }
+    100% { transform: scale(1.05); }
+  }
+  .fps-counter {
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #00f2fe;
+    font-family: monospace;
+    background: rgba(0,0,0,0.6);
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+  .overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(4, 4, 10, 0.95);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 16px;
+    pointer-events: auto;
+    z-index: 20;
+    opacity: 0;
+    transform: scale(0.92);
+    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  .overlay.visible {
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(1.05);
+    display: none;
+  }
+  h1 {
+    font-size: 2.1rem;
+    margin-bottom: 6px;
+    background: linear-gradient(45deg, #00f2fe, #4facfe, #ff007f);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+  p { font-size: 0.88rem; color: #a5b4fc; margin-bottom: 12px; line-height: 1.4; }
+  .btn {
+    background: linear-gradient(135deg, #00f2fe, #4facfe);
+    border: none;
+    color: #04040a;
+    font-weight: 800;
+    font-size: 0.95rem;
+    padding: 11px 20px;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 0 16px rgba(0, 242, 254, 0.5);
+    margin: 4px;
+    width: 100%;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn-shop {
+    background: linear-gradient(135deg, #ffe600, #ff007f);
+    color: #fff;
+    box-shadow: 0 0 16px rgba(255, 0, 127, 0.4);
+  }
+  .btn-file {
+    background: linear-gradient(135deg, #b026ff, #00f2fe);
+    color: #fff;
+    box-shadow: 0 0 16px rgba(176, 38, 255, 0.4);
+  }
+  .btn-resume {
+    background: linear-gradient(135deg, #00ff88, #00f2fe);
+    color: #04040a;
+    box-shadow: 0 0 18px rgba(0, 255, 136, 0.6);
+  }
+
+  #countdownOverlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 30;
+    pointer-events: none;
+    background: rgba(4, 4, 10, 0.65);
+    backdrop-filter: blur(4px);
+  }
+  .count-animate {
+    font-size: 6.5rem;
+    font-weight: 900;
+    color: #00f2fe;
+    text-shadow: 0 0 35px #00f2fe, 0 0 60px #ff007f;
+    animation: singlePop 0.85s cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+  }
+  @keyframes singlePop {
+    0% { transform: scale(0.2); opacity: 0; }
+    25% { transform: scale(1.25); opacity: 1; }
+    70% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(1.4); opacity: 0; }
+  }
+
+  .shop-container {
+    width: 100%;
+    max-height: 380px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-bottom: 12px;
+  }
+  .shop-grid-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .shop-card {
+    background: linear-gradient(145deg, rgba(20, 25, 45, 0.7), rgba(8, 10, 22, 0.85));
+    border: 1.5px solid rgba(0, 242, 254, 0.25);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    position: relative;
+  }
+  .shop-card svg {
+    width: 38px;
+    height: 38px;
+    margin-bottom: 6px;
+    filter: drop-shadow(0 0 6px rgba(0, 242, 254, 0.6));
+  }
+  .shop-card-title {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #fff;
+    margin-bottom: 2px;
+  }
+  .shop-card-desc {
+    font-size: 0.68rem;
+    color: #94a3b8;
+    margin-bottom: 8px;
+    min-height: 26px;
+  }
+  .shop-card-btn {
+    width: 100%;
+    padding: 6px 0;
+    border-radius: 20px;
+    border: none;
+    font-weight: 800;
+    font-size: 0.75rem;
+    cursor: pointer;
+    background: linear-gradient(135deg, #ffe600, #ff007f);
+    color: #fff;
+    box-shadow: 0 0 10px rgba(255, 0, 127, 0.4);
+  }
+  .shop-card-btn:active { transform: scale(0.95); }
+  .shop-card-btn.equipped {
+    background: rgba(0, 255, 136, 0.2);
+    border: 1px solid #00ff88;
+    color: #00ff88;
+    cursor: default;
+  }
+  .upgrades {
+    display: flex;
+    gap: 8px;
+    margin: 12px 0;
+    width: 100%;
+  }
+  .upgrade-card {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(0, 242, 254, 0.3);
+    border-radius: 12px;
+    padding: 10px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    flex: 1;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="ui-layer" id="uiLayer">
+    <div>
+      <div class="hud-top">
+        <button class="pause-btn" id="pauseBtn">⏸ DURDUR</button>
+        <div class="hud-stat" id="levelDisplay">BÖLÜM 1</div>
+        <div class="hud-stat" id="comboDisplay" style="color: #ff007f;">1x</div>
+        <div class="hud-stat" id="crystalDisplay" style="color: #ffe600;">💎 0</div>
+        <div class="hud-stat" id="scoreDisplay">SKOR: 0</div>
+      </div>
+      <div class="fever-bar-container">
+        <div class="fever-bar-fill" id="feverFill"></div>
+      </div>
+      <div class="hud-track" id="trackDisplay">🔊 HAZIR</div>
+    </div>
+    <div class="hud-bottom">
+      <button class="ult-btn" id="slowMoBtn">⏳ YAVAŞLAT (%0)</button>
+      <button class="ult-btn" id="empBtn" style="border-color: #ff007f;">💥 EMP (%0)</button>
+      <div class="fps-counter" id="fpsDisplay">-- FPS</div>
+    </div>
+  </div>
+
+  <div id="countdownOverlay" style="display: none;">
+    <div id="countdownText" class="count-animate">3</div>
+  </div>
+
+  <div class="overlay" id="startScreen">
+    <h1>Siber Çekirdek</h1>
+    <p>Plazma tırpanını döndürerek gelen ritmik küpleri ikiye böl! Çekirdek müziğin ritmine göre sürekli nabız gibi çarpar.</p>
+    <div style="width: 85%; max-width: 280px; display: flex; flex-direction: column; gap: 8px;">
+      <button class="btn btn-resume" id="resumeGameBtn" style="display: none;">▶ DEVAM ET (KALDIĞIN YERDEN)</button>
+      <button class="btn btn-file" id="selectMp3Btn">📁 KENDİ MP3'ÜNÜ SEÇ</button>
+      <button class="btn" id="startDefaultBtn">VARSAYILAN RİTİMLE YENİ OYUN ▶</button>
+      <button class="btn btn-shop" id="openShopBtn">GÖRSEL MARKET 💎</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="shopScreen">
+    <h1 style="color:#ffe600;">GÖRSEL MARKET</h1>
+    <p id="shopCrystalCount">Toplam Kristal: 💎 0</p>
+    <div class="shop-container">
+      <div class="shop-grid-cards" id="shopList"></div>
+    </div>
+    <button class="btn" id="closeShopBtn" style="max-width: 200px;">GERİ DÖN</button>
+  </div>
+
+  <div class="overlay hidden" id="levelUpScreen">
+    <h1 style="color:#00f2fe;">BÖLÜM GEÇİLDİ!</h1>
+    <p>Çekirdek enerjisini güçlendirmek için bir modül seç:</p>
+    <div class="upgrades" id="upgradeList"></div>
+    <button class="btn" id="nextLevelBtn">DEVAM ET</button>
+  </div>
+
+  <div class="overlay hidden" id="gameOverScreen">
+    <h1 style="background: linear-gradient(45deg, #ff0844, #ffb199); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">ÇEKİRDEK ÇÖKTÜ</h1>
+    <p id="finalStats">Skor: 0 | Kristal: 0</p>
+    <div style="width: 80%; max-width: 240px;">
+      <button class="btn" id="restartBtn">TEKRAR DENE</button>
+      <button class="btn btn-shop" id="openShopFromDeadBtn">MARKET 💎</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="hiddenFileInput" accept="audio/*" style="display: none;">
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const container = document.getElementById('game-container');
+const fileInput = document.getElementById('hiddenFileInput');
+
+// Web Audio API
+const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+let audioCtx = new AudioContextClass();
+let audioSourceNode = null;
+let analyser = null;
+let dataArray = null;
+let customAudioBuffer = null;
+let isCustomAudio = false;
+
+let audioStartedAt = 0;
+let audioPausedAt = 0;
+
+let feverEnergy = 0;
+let isFeverActive = false;
+let feverTimer = 0;
+
+let slicedHalves = [];
+
+document.getElementById('selectMp3Btn').onclick = () => fileInput.click();
+
+fileInput.onchange = function(e) {
+  const file = e.target.files[0];
+  if (file) loadAudioFile(file);
+};
+
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  if (e.dataTransfer.files.length > 0) {
+    const file = e.dataTransfer.files[0];
+    if (file.type.includes('audio') || file.name.endsWith('.mp3') || file.name.endsWith('.wav')) {
+      loadAudioFile(file);
+    }
+  }
+});
+
+function loadAudioFile(file) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  document.getElementById('selectMp3Btn').innerText = "⏳ YÜKLENİYOR...";
+  
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    audioCtx.decodeAudioData(ev.target.result, function(buffer) {
+      customAudioBuffer = buffer;
+      isCustomAudio = true;
+      document.getElementById('trackDisplay').innerText = `🎵 ${file.name.substring(0, 20)}`;
+      startNewGame();
+    }, function() {
+      alert("Ses dosyası çözülemedi, lütfen standart bir .mp3 veya .wav dosyası seçin.");
+      document.getElementById('selectMp3Btn').innerText = "📁 KENDİ MP3'ÜNÜ SEÇ";
+    });
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+const noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.2, audioCtx.sampleRate);
+const noiseOutput = noiseBuffer.getChannelData(0);
+for (let i = 0; i < noiseBuffer.length; i++) noiseOutput[i] = Math.random() * 2 - 1;
+
+let corePulseScale = 1.0;
+
+function play808Kick(time, pitch = 145, decay = 0.35) {
+  try {
+    corePulseScale = 1.45; // Çekirdek net vuruş animasyonu
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(pitch, time);
+    osc.frequency.exponentialRampToValueAtTime(32, time + decay);
+    gain.gain.setValueAtTime(0.6, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + decay);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(time);
+    osc.stop(time + decay);
+  } catch (e) {}
+}
+
+function playSnare(time) {
+  try {
+    corePulseScale = Math.max(corePulseScale, 1.25);
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 1000;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.25, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    noise.start(time);
+    noise.stop(time + 0.15);
+
+    const osc = audioCtx.createOscillator();
+    const oscGain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, time);
+    osc.frequency.exponentialRampToValueAtTime(80, time + 0.08);
+    oscGain.gain.setValueAtTime(0.2, time);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
+    osc.connect(oscGain);
+    oscGain.connect(audioCtx.destination);
+    osc.start(time);
+    osc.stop(time + 0.08);
+  } catch (e) {}
+}
+
+function playHiHat(time) {
+  try {
+    corePulseScale = Math.max(corePulseScale, 1.12);
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 7500;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.08, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    noise.start(time);
+    noise.stop(time + 0.04);
+  } catch (e) {}
+}
+
+function playParrySound(comboVal, rating = 'GOOD') {
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const freq = rating === 'PERFECT' ? 1400 : rating === 'GREAT' ? 1000 : Math.min(320 + comboVal * 40, 850);
+    osc.type = rating === 'PERFECT' ? 'square' : 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(rating === 'PERFECT' ? 0.35 : 0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + (rating === 'PERFECT' ? 0.25 : 0.12));
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + (rating === 'PERFECT' ? 0.25 : 0.12));
+  } catch(e) {}
+}
+
+function playCoreHitSound() {
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(30, now + 0.3);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  } catch(e) {}
+}
+
+let beatStep = 0;
+let nextBeatTime = 0;
+const beatPattern = [
+  { k: 1, s: 0, h: 1, spawnType: 'BASS' },
+  { k: 0, s: 0, h: 1, spawnType: 'TREBLE' },
+  { k: 0, s: 1, h: 1, spawnType: 'SNARE' },
+  { k: 0, s: 0, h: 1, spawnType: 'TREBLE' },
+  { k: 1, s: 0, h: 1, spawnType: 'BASS' },
+  { k: 1, s: 0, h: 1, spawnType: 'TREBLE' },
+  { k: 0, s: 1, h: 1, spawnType: 'SNARE' },
+  { k: 0, s: 0, h: 1, spawnType: 'BASS' }
+];
+
+function scheduleBeat() {
+  if (state !== 'PLAYING' && state !== 'LEVEL_UP') return;
+  const now = audioCtx.currentTime;
+  const stepInterval = (60 / 140) / 2;
+
+  if (now >= nextBeatTime) {
+    const step = beatPattern[beatStep % beatPattern.length];
+
+    if (!isCustomAudio) {
+      if (step.k) play808Kick(now);
+      if (step.s) playSnare(now);
+      if (step.h) playHiHat(now);
+      if (step.spawnType) spawnEnemy(step.spawnType);
+    }
+
+    beatStep++;
+    nextBeatTime = now + stepInterval;
+  }
+}
+
+function triggerHaptic(type = 'light') {
+  if ('vibrate' in navigator) {
+    if (type === 'light') navigator.vibrate(15);
+    else if (type === 'heavy') navigator.vibrate([40, 20, 40]);
+  }
+}
+
+let screenWidth = 0;
+let screenHeight = 0;
+
+function resize() {
+  screenWidth = container.clientWidth;
+  screenHeight = container.clientHeight;
+  canvas.width = screenWidth;
+  canvas.height = screenHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Upgrades
+let crystals = parseInt(localStorage.getItem('neon_crystals') || '0', 10);
+let shopUpgrades = {
+  maxHp: parseInt(localStorage.getItem('neon_up_maxhp') || '0', 10),
+  turnSpeed: parseInt(localStorage.getItem('neon_up_turn') || '0', 10),
+  bladeLengthLvl: parseInt(localStorage.getItem('neon_up_arc') || '0', 10),
+  magnet: parseInt(localStorage.getItem('neon_up_mag') || '0', 10),
+  dualBlade: parseInt(localStorage.getItem('neon_up_dual') || '0', 10),
+  drone: parseInt(localStorage.getItem('neon_up_drone') || '0', 10)
+};
+
+// Game State
+let state = 'START';
+let hasActiveGame = false;
+let score = 0;
+let highScore = parseInt(localStorage.getItem('neon_high_score') || '0', 10);
+let level = 1;
+let combo = 0;
+let maxHealth = 100 + shopUpgrades.maxHp * 25;
+let coreHealth = maxHealth;
+let enemiesDefeatedInLevel = 0;
+let enemiesRequired = 25;
+let screenShake = 0;
+
+let slowMoEnergy = 0;
+let slowMoActive = 0;
+let empEnergy = 0;
+
+let drones = [];
+let bladeAngle = 0;
+let targetBladeAngle = 0;
+let bladeLength = 65 + shopUpgrades.bladeLengthLvl * 6;
+let mechaRadius = 20;
+
+let enemies = [];
+let crystalDrops = [];
+let particles = [];
+let floatingTexts = [];
+let shockwaves = [];
+let keys = {};
+
+const PERKS = [
+  { id: 'blade', name: 'Geniş Plazma Bıçağı', desc: 'Bıçak erişim menzilini %15 artırır.', apply: () => bladeLength += 10 },
+  { id: 'repulse', name: 'Şok Dalgası', desc: 'Her kesişte etrafa enerji şoku yayar.', apply: () => {} },
+  { id: 'repair', name: 'Mecha Onarımı', desc: 'Canı anında %50 yeniler.', apply: () => coreHealth = Math.min(maxHealth, coreHealth + maxHealth * 0.5) }
+];
+
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.code === 'Space') triggerSlowMo();
+  if (e.key.toLowerCase() === 'e') triggerEmp();
+  if (e.key.toLowerCase() === 'p' || e.code === 'Escape') {
+    if (state === 'PLAYING') pauseToMenu();
+  }
+});
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+function updateAngleFromPos(x, y) {
+  const rect = canvas.getBoundingClientRect();
+  targetBladeAngle = Math.atan2(y - rect.top - screenHeight / 2, x - rect.left - screenWidth / 2);
+}
+window.addEventListener('mousemove', e => { if (state === 'PLAYING') updateAngleFromPos(e.clientX, e.clientY); });
+window.addEventListener('touchmove', e => { if (state === 'PLAYING' && e.touches.length > 0) updateAngleFromPos(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+
+function spawnEnemy(frequencyType = 'NORMAL') {
+  const cx = screenWidth / 2;
+  const cy = screenHeight / 2;
+  const spawnAngle = Math.random() * Math.PI * 2;
+  const dist = Math.max(screenWidth, screenHeight) / 2 + 40;
+  
+  let color = '#00f2fe';
+  let size = 16;
+  let hp = 1;
+  let speed = (2.2 + level * 0.22);
+
+  if (frequencyType === 'BASS') {
+    color = '#ff0055';
+    size = 22;
+    hp = 2;
+    speed *= 0.95;
+  } else if (frequencyType === 'TREBLE') {
+    color = '#00f2fe';
+    size = 14;
+    speed *= 1.35;
+  } else if (frequencyType === 'SNARE') {
+    color = '#ffe600';
+    size = 18;
+  }
+
+  const startX = cx + Math.cos(spawnAngle) * dist;
+  const startY = cy + Math.sin(spawnAngle) * dist;
+  const angleToCenter = Math.atan2(cy - startY, cx - startX);
+
+  enemies.push({
+    x: startX,
+    y: startY,
+    angle: angleToCenter,
+    frequencyType: frequencyType,
+    speed: speed,
+    color: color,
+    size: size,
+    hp: hp,
+    rotation: Math.random() * Math.PI,
+    rotSpeed: (Math.random() - 0.5) * 0.1
+  });
+}
+
+function sliceCube(e, sliceAngle) {
+  for (let s = -1; s <= 1; s += 2) {
+    slicedHalves.push({
+      x: e.x,
+      y: e.y,
+      vx: Math.cos(sliceAngle + Math.PI / 2 * s) * 3.5,
+      vy: Math.sin(sliceAngle + Math.PI / 2 * s) * 3.5,
+      size: e.size * 0.65,
+      color: e.color,
+      rotation: e.rotation,
+      rotSpeed: s * 0.15,
+      life: 1
+    });
+  }
+}
+
+function triggerExplosion(x, y, color, count = 16) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = Math.random() * 4.5 + 2;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      life: 1,
+      decay: 0.025,
+      color: color,
+      size: Math.random() * 3 + 2
+    });
+  }
+}
+
+function dropCrystal(x, y) {
+  const angle = Math.random() * Math.PI * 2;
+  crystalDrops.push({
+    x: x, y: y,
+    vx: Math.cos(angle) * 1.5,
+    vy: Math.sin(angle) * 1.5,
+    life: 1
+  });
+}
+
+function addFloatingText(x, y, text, color) {
+  floatingTexts.push({ x, y, text, color, life: 1, vy: -1.4 });
+}
+
+function triggerSlowMo() {
+  if (slowMoEnergy >= 100 && slowMoActive <= 0) {
+    slowMoActive = 180;
+    slowMoEnergy = 0;
+    triggerHaptic('light');
+  }
+}
+
+function triggerEmp() {
+  if (empEnergy >= 100) {
+    empEnergy = 0;
+    screenShake = 20;
+    triggerHaptic('heavy');
+    shockwaves.push({ x: screenWidth/2, y: screenHeight/2, r: 10, life: 1.5, color: '#ff007f' });
+    
+    enemies.forEach(e => {
+      sliceCube(e, 0);
+      triggerExplosion(e.x, e.y, e.color, 12);
+      dropCrystal(e.x, e.y);
+      score += 15;
+    });
+    enemies = [];
+    updateHUD();
+  }
+}
+
+document.getElementById('slowMoBtn').onclick = triggerSlowMo;
+document.getElementById('empBtn').onclick = triggerEmp;
+
+function pauseToMenu() {
+  if (state !== 'PLAYING') return;
+  state = 'PAUSED';
+  hasActiveGame = true;
+
+  if (isCustomAudio && audioSourceNode) {
+    audioPausedAt = (audioCtx.currentTime - audioStartedAt) % customAudioBuffer.duration;
+    try { audioSourceNode.stop(); } catch(e){}
+  }
+
+  document.getElementById('resumeGameBtn').style.display = 'block';
+  document.getElementById('startScreen').classList.remove('hidden');
+  document.getElementById('startScreen').classList.add('visible');
+  document.getElementById('uiLayer').style.opacity = '0';
+}
+
+document.getElementById('pauseBtn').onclick = pauseToMenu;
+
+function triggerCountdownAnimation(numStr, isLast = false) {
+  const countdownText = document.getElementById('countdownText');
+  countdownText.innerText = numStr;
+  countdownText.style.color = isLast ? '#00ff88' : '#00f2fe';
+  
+  countdownText.classList.remove('count-animate');
+  void countdownText.offsetWidth;
+  countdownText.classList.add('count-animate');
+
+  playParrySound(0, isLast ? 'PERFECT' : 'GREAT');
+}
+
+function resumeWithCountdown() {
+  document.querySelectorAll('.overlay').forEach(el => {
+    el.classList.remove('visible');
+    el.classList.add('hidden');
+  });
+
+  const countdownOverlay = document.getElementById('countdownOverlay');
+  countdownOverlay.style.display = 'flex';
+  state = 'COUNTDOWN';
+
+  let count = 3;
+  triggerCountdownAnimation('3');
+
+  const countInterval = setInterval(() => {
+    count--;
+    if (count > 0) {
+      triggerCountdownAnimation(count.toString());
+    } else if (count === 0) {
+      triggerCountdownAnimation('BAŞLA!', true);
+    } else {
+      clearInterval(countInterval);
+      countdownOverlay.style.display = 'none';
+      
+      if (isCustomAudio && customAudioBuffer) {
+        audioSourceNode = audioCtx.createBufferSource();
+        audioSourceNode.buffer = customAudioBuffer;
+        audioSourceNode.loop = true;
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        audioSourceNode.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        audioStartedAt = audioCtx.currentTime - audioPausedAt;
+        audioSourceNode.start(0, audioPausedAt);
+      }
+
+      state = 'PLAYING';
+      document.getElementById('uiLayer').style.opacity = '1';
+    }
+  }, 900);
+}
+
+document.getElementById('resumeGameBtn').onclick = resumeWithCountdown;
+
+function checkLevelCompletion() {
+  if (enemiesDefeatedInLevel >= enemiesRequired) {
+    state = 'LEVEL_UP';
+
+    const upgradeList = document.getElementById('upgradeList');
+    upgradeList.innerHTML = '';
+    const shuffled = [...PERKS].sort(() => 0.5 - Math.random()).slice(0, 2);
+    shuffled.forEach(perk => {
+      const card = document.createElement('div');
+      card.className = 'upgrade-card';
+      card.innerHTML = `<b>${perk.name}</b><br><span style="color:#94a3b8;font-size:0.8rem">${perk.desc}</span>`;
+      card.onclick = () => {
+        perk.apply();
+        document.querySelectorAll('.upgrade-card').forEach(c => c.style.borderColor = '');
+        card.style.borderColor = '#00f2fe';
+      };
+      upgradeList.appendChild(card);
+    });
+
+    const levelUpScreen = document.getElementById('levelUpScreen');
+    levelUpScreen.classList.remove('hidden');
+    levelUpScreen.classList.add('visible');
+  }
+}
+
+function gameOver() {
+  state = 'GAME_OVER';
+  hasActiveGame = false;
+  document.getElementById('resumeGameBtn').style.display = 'none';
+  screenShake = 18;
+  playCoreHitSound();
+  triggerHaptic('heavy');
+
+  if (audioSourceNode) {
+    try { audioSourceNode.stop(); } catch(e){}
+  }
+
+  localStorage.setItem('neon_crystals', crystals);
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem('neon_high_score', highScore);
+  }
+  document.getElementById('finalStats').innerHTML = `Skor: <b>${score}</b> | Kristal: <b>💎 ${crystals}</b>`;
+  const gameOverScreen = document.getElementById('gameOverScreen');
+  gameOverScreen.classList.remove('hidden');
+  gameOverScreen.classList.add('visible');
+}
+
+function startNewGame() {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  hasActiveGame = false;
+  document.getElementById('resumeGameBtn').style.display = 'none';
+
+  if (isCustomAudio && customAudioBuffer) {
+    if (audioSourceNode) {
+      try { audioSourceNode.stop(); } catch(e){}
+    }
+    audioSourceNode = audioCtx.createBufferSource();
+    audioSourceNode.buffer = customAudioBuffer;
+    audioSourceNode.loop = true;
+
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 64;
+    dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+    audioSourceNode.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    audioStartedAt = audioCtx.currentTime;
+    audioPausedAt = 0;
+    audioSourceNode.start(0);
+  } else {
+    document.getElementById('trackDisplay').innerText = "🔊 BEAT: DRILL & TRAP (140 BPM)";
+  }
+
+  score = 0;
+  level = 1;
+  combo = 0;
+  feverEnergy = 0;
+  isFeverActive = false;
+  feverTimer = 0;
+  maxHealth = 100 + shopUpgrades.maxHp * 25;
+  coreHealth = maxHealth;
+  enemiesDefeatedInLevel = 0;
+  enemiesRequired = 25;
+  bladeLength = 65 + shopUpgrades.bladeLengthLvl * 6;
+  slowMoEnergy = 0;
+  empEnergy = 0;
+  enemies = [];
+  slicedHalves = [];
+  particles = [];
+  floatingTexts = [];
+  shockwaves = [];
+  crystalDrops = [];
+
+  drones = [];
+  for (let d = 0; d < shopUpgrades.drone; d++) {
+    drones.push({ angle: (Math.PI * 2 / shopUpgrades.drone) * d, dist: 45, shootCooldown: 0 });
+  }
+
+  state = 'PLAYING';
+
+  document.querySelectorAll('.overlay').forEach(el => {
+    el.classList.remove('visible');
+    el.classList.add('hidden');
+  });
+  document.getElementById('uiLayer').style.opacity = '1';
+  updateHUD();
+}
+
+function nextLevel() {
+  level++;
+  enemiesDefeatedInLevel = 0;
+  enemiesRequired = 25 + level * 5;
+  enemies = [];
+  slicedHalves = [];
+  state = 'PLAYING';
+  document.getElementById('levelUpScreen').classList.remove('visible');
+  document.getElementById('levelUpScreen').classList.add('hidden');
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('scoreDisplay').innerText = `SKOR: ${score}`;
+  document.getElementById('levelDisplay').innerText = `BÖLÜM ${level}`;
+  document.getElementById('comboDisplay').innerText = isFeverActive ? `🔥 ${combo}x FEVER` : `${combo}x`;
+  document.getElementById('crystalDisplay').innerText = `💎 ${crystals}`;
+
+  const fillPct = isFeverActive ? (feverTimer / 300) * 100 : (feverEnergy / 100) * 100;
+  document.getElementById('feverFill').style.width = `${fillPct}%`;
+
+  const slowBtn = document.getElementById('slowMoBtn');
+  const empBtnEl = document.getElementById('empBtn');
+  slowBtn.innerText = `⏳ YAVAŞLAT (${Math.floor(slowMoEnergy)}%)`;
+  empBtnEl.innerText = `💥 EMP (${Math.floor(empEnergy)}%)`;
+  slowBtn.className = slowMoEnergy >= 100 ? 'ult-btn ready' : 'ult-btn';
+  empBtnEl.className = empEnergy >= 100 ? 'ult-btn ready' : 'ult-btn';
+}
+
+function renderShop() {
+  document.getElementById('shopCrystalCount').innerText = `Toplam Kristal: 💎 ${crystals}`;
+  const list = document.getElementById('shopList');
+
+  const icons = {
+    hp: `<svg viewBox="0 0 24 24" fill="none" stroke="#ff0844" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`,
+    blade: `<svg viewBox="0 0 24 24" fill="none" stroke="#00f2fe" stroke-width="2.5"><line x1="4" y1="20" x2="20" y2="4"></line><line x1="14" y1="4" x2="20" y2="10"></line></svg>`,
+    turnSpeed: `<svg viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>`,
+    magnet: `<svg viewBox="0 0 24 24" fill="none" stroke="#ffe600" stroke-width="2.5"><path d="M6 3v7a6 6 0 0 0 12 0V3M4 3h4M16 3h4"></path></svg>`,
+    dualBlade: `<svg viewBox="0 0 24 24" fill="none" stroke="#ff007f" stroke-width="2.5"><line x1="2" y1="2" x2="22" y2="22"></line><line x1="2" y1="22" x2="22" y2="2"></line></svg>`,
+    drone: `<svg viewBox="0 0 24 24" fill="none" stroke="#b026ff" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><circle cx="6" cy="6" r="2"></circle><circle cx="18" cy="6" r="2"></circle></svg>`
+  };
+
+  list.innerHTML = `
+    <div class="shop-card">
+      ${icons.blade}
+      <div class="shop-card-title">Plazma Tırpanı</div>
+      <div class="shop-card-desc">Bıçak menzilini büyütür (Sv. ${shopUpgrades.bladeLengthLvl})</div>
+      <button class="shop-card-btn" onclick="buyUpgrade('bladeLengthLvl', 45)">45 💎</button>
+    </div>
+
+    <div class="shop-card">
+      ${icons.hp}
+      <div class="shop-card-title">Mecha Zırhı</div>
+      <div class="shop-card-desc">Başlangıç canına +25 ekler (Sv. ${shopUpgrades.maxHp})</div>
+      <button class="shop-card-btn" onclick="buyUpgrade('maxHp', 50)">50 💎</button>
+    </div>
+
+    <div class="shop-card">
+      ${icons.turnSpeed}
+      <div class="shop-card-title">Dönüş Çevikliği</div>
+      <div class="shop-card-desc">Dönüş hızını artırır (Sv. ${shopUpgrades.turnSpeed})</div>
+      <button class="shop-card-btn" onclick="buyUpgrade('turnSpeed', 40)">40 💎</button>
+    </div>
+
+    <div class="shop-card">
+      ${icons.magnet}
+      <div class="shop-card-title">Mıknatıs</div>
+      <div class="shop-card-desc">Kristalleri merkeze çeker (Sv. ${shopUpgrades.magnet})</div>
+      <button class="shop-card-btn" onclick="buyUpgrade('magnet', 60)">60 💎</button>
+    </div>
+
+    <div class="shop-card">
+      ${icons.dualBlade}
+      <div class="shop-card-title">Çift Plazma Bıçağı</div>
+      <div class="shop-card-desc">Arkaya da ikinci bir enerji bıçağı açar</div>
+      <button class="shop-card-btn ${shopUpgrades.dualBlade ? 'equipped' : ''}" onclick="buyUpgrade('dualBlade', 150)">${shopUpgrades.dualBlade ? 'AÇIK' : '150 💎'}</button>
+    </div>
+
+    <div class="shop-card">
+      ${icons.drone}
+      <div class="shop-card-title">Siber Uydu</div>
+      <div class="shop-card-desc">Destek atışı yapan hafif uydu (Sv. ${shopUpgrades.drone})</div>
+      <button class="shop-card-btn" onclick="buyUpgrade('drone', 100)">100 💎</button>
+    </div>
+  `;
+}
+
+window.buyUpgrade = function(type, cost) {
+  if (type === 'dualBlade' && shopUpgrades.dualBlade) return;
+  if (crystals >= cost) {
+    crystals -= cost;
+    shopUpgrades[type]++;
+    localStorage.setItem('neon_crystals', crystals);
+    localStorage.setItem('neon_up_' + (type === 'maxHp' ? 'maxhp' : type === 'turnSpeed' ? 'turn' : type === 'bladeLengthLvl' ? 'arc' : type === 'magnet' ? 'mag' : type === 'drone' ? 'drone' : 'dual'), shopUpgrades[type]);
+    renderShop();
+    updateHUD();
+  }
+};
+
+document.getElementById('startDefaultBtn').onclick = () => {
+  isCustomAudio = false;
+  startNewGame();
+};
+document.getElementById('restartBtn').onclick = startNewGame;
+document.getElementById('nextLevelBtn').onclick = nextLevel;
+
+document.getElementById('openShopBtn').onclick = () => {
+  renderShop();
+  document.getElementById('startScreen').classList.remove('visible');
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('shopScreen').classList.remove('hidden');
+  document.getElementById('shopScreen').classList.add('visible');
+};
+document.getElementById('openShopFromDeadBtn').onclick = () => {
+  renderShop();
+  document.getElementById('gameOverScreen').classList.remove('visible');
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  document.getElementById('shopScreen').classList.remove('hidden');
+  document.getElementById('shopScreen').classList.add('visible');
+};
+document.getElementById('closeShopBtn').onclick = () => {
+  document.getElementById('shopScreen').classList.remove('visible');
+  document.getElementById('shopScreen').classList.add('hidden');
+  document.getElementById('startScreen').classList.remove('hidden');
+  document.getElementById('startScreen').classList.add('visible');
+};
+
+let audioSpawnCooldown = 0;
+
+function update(dt) {
+  if (state !== 'PLAYING') return;
+
+  // Realtime FFT Frequency Analysis (Çekirdeğe sürekli canlı bas nabzı verir)
+  if (isCustomAudio && analyser && dataArray) {
+    analyser.getByteFrequencyData(dataArray);
+    const bass = (dataArray[0] + dataArray[1] + dataArray[2] + dataArray[3]) / 4;
+    const mid = (dataArray[10] + dataArray[11] + dataArray[12]) / 3;
+    const treble = (dataArray[25] + dataArray[26] + dataArray[27]) / 3;
+
+    // Bas geldikçe çekirdek ritimle genişler
+    const targetScale = 1.0 + (bass / 255) * 0.55;
+    corePulseScale += (targetScale - corePulseScale) * Math.min(1, 0.25 * dt);
+
+    audioSpawnCooldown += dt;
+    if (audioSpawnCooldown > 16) {
+      if (bass > 205) { spawnEnemy('BASS'); audioSpawnCooldown = 0; }
+      else if (treble > 135) { spawnEnemy('TREBLE'); audioSpawnCooldown = 0; }
+      else if (mid > 155) { spawnEnemy('SNARE'); audioSpawnCooldown = 0; }
+    }
+  } else {
+    // Dahili beat modunda yumuşak sönümleme
+    corePulseScale = Math.max(1.0, corePulseScale - 0.022 * dt);
+  }
+
+  scheduleBeat();
+
+  if (isFeverActive) {
+    feverTimer -= dt;
+    if (feverTimer <= 0) {
+      isFeverActive = false;
+      feverEnergy = 0;
+    }
+  }
+
+  let timeScale = slowMoActive > 0 ? 0.35 : 1.0;
+  if (slowMoActive > 0) slowMoActive -= dt;
+
+  if (screenShake > 0) {
+    screenShake -= 0.6 * dt;
+    if (screenShake < 0) screenShake = 0;
+  }
+
+  const turnMult = 1 + shopUpgrades.turnSpeed * 0.15;
+  if (keys['arrowleft'] || keys['a']) targetBladeAngle -= 0.07 * turnMult * dt;
+  if (keys['arrowright'] || keys['d']) targetBladeAngle += 0.07 * turnMult * dt;
+
+  let angleDiff = Math.atan2(Math.sin(targetBladeAngle - bladeAngle), Math.cos(targetBladeAngle - bladeAngle));
+  bladeAngle += angleDiff * Math.min(1, 0.35 * turnMult * dt);
+
+  const cx = screenWidth / 2;
+  const cy = screenHeight / 2;
+
+  // Drones
+  drones.forEach(d => {
+    d.angle += 0.02 * dt;
+    const dx = cx + Math.cos(d.angle) * d.dist;
+    const dy = cy + Math.sin(d.angle) * d.dist;
+    d.shootCooldown += dt;
+
+    if (d.shootCooldown >= 130) {
+      let closest = null;
+      let minD = 180;
+      enemies.forEach(e => {
+        const dist = Math.hypot(e.x - dx, e.y - dy);
+        if (dist < minD) { minD = dist; closest = e; }
+      });
+      if (closest) {
+        d.shootCooldown = 0;
+        triggerExplosion(closest.x, closest.y, '#00f2fe', 6);
+        closest.size = Math.max(10, closest.size - 3);
+        closest.speed *= 0.85;
+      }
+    }
+  });
+
+  // Enemy Slice Mechanics (diff <= 0.18)
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    e.rotation += e.rotSpeed * dt;
+
+    e.x += Math.cos(e.angle) * e.speed * timeScale * dt;
+    e.y += Math.sin(e.angle) * e.speed * timeScale * dt;
+
+    const distToCenter = Math.hypot(e.x - cx, e.y - cy);
+
+    let bladesToCheck = [bladeAngle];
+    if (shopUpgrades.dualBlade) bladesToCheck.push(bladeAngle + Math.PI);
+
+    let sliced = false;
+    for (let bAngle of bladesToCheck) {
+      if (distToCenter <= bladeLength && distToCenter >= mechaRadius + 6) {
+        let angleToEnemy = Math.atan2(e.y - cy, e.x - cx);
+        let diff = Math.atan2(Math.sin(angleToEnemy - bAngle), Math.cos(angleToEnemy - bAngle));
+
+        if (Math.abs(diff) <= 0.18) {
+          e.hp--;
+          
+          if (e.hp > 0) {
+            triggerExplosion(e.x, e.y, '#ff0055', 10);
+            e.color = '#ffaa00';
+            e.speed *= 1.3;
+            addFloatingText(e.x, e.y, 'ZIRH KIRILDI!', '#ffaa00');
+            playParrySound(combo, 'GOOD');
+            break;
+          }
+
+          sliced = true;
+          const isPerfect = Math.abs(diff) <= 0.08;
+          const isGreat = Math.abs(diff) <= 0.14;
+          const rating = isPerfect ? 'PERFECT' : isGreat ? 'GREAT' : 'GOOD';
+
+          combo++;
+          const mult = isFeverActive ? 3 : isPerfect ? 2 : 1;
+          const earned = 10 * combo * mult;
+          score += earned;
+          enemiesDefeatedInLevel++;
+          triggerHaptic(isPerfect ? 'heavy' : 'light');
+
+          if (!isFeverActive) {
+            feverEnergy = Math.min(100, feverEnergy + (isPerfect ? 10 : 5));
+            if (feverEnergy >= 100) {
+              isFeverActive = true;
+              feverTimer = 300;
+              addFloatingText(cx, cy - 40, '🔥 FEVER MODU AKTİF!', '#ffe600');
+            }
+          }
+
+          slowMoEnergy = Math.min(100, slowMoEnergy + 8);
+          empEnergy = Math.min(100, empEnergy + 5);
+
+          const crystalChance = isFeverActive ? 0.9 : 0.45;
+          if (Math.random() < crystalChance) dropCrystal(e.x, e.y);
+
+          playParrySound(combo, rating);
+          sliceCube(e, bAngle);
+          triggerExplosion(e.x, e.y, isPerfect ? '#ffe600' : e.color, 16);
+          addFloatingText(e.x, e.y, `${rating} +${earned}`, isPerfect ? '#ffe600' : isGreat ? '#00f2fe' : '#a5b4fc');
+
+          enemies.splice(i, 1);
+          updateHUD();
+          checkLevelCompletion();
+          break;
+        }
+      }
+    }
+    if (sliced) continue;
+
+    // Mecha Hit
+    if (distToCenter <= mechaRadius + e.size / 2) {
+      combo = 0;
+      feverEnergy = 0;
+      isFeverActive = false;
+      coreHealth -= 25;
+      screenShake = 16;
+      playCoreHitSound();
+      triggerHaptic('heavy');
+      triggerExplosion(e.x, e.y, '#ff0055', 20);
+      shockwaves.push({ x: cx, y: cy, r: mechaRadius, life: 1, color: '#ff0055' });
+      enemies.splice(i, 1);
+      updateHUD();
+      if (coreHealth <= 0) gameOver();
+    }
+  }
+
+  // Sliced Halves Physics
+  for (let i = slicedHalves.length - 1; i >= 0; i--) {
+    const sh = slicedHalves[i];
+    sh.x += sh.vx * dt;
+    sh.y += sh.vy * dt;
+    sh.rotation += sh.rotSpeed * dt;
+    sh.life -= 0.035 * dt;
+    if (sh.life <= 0) slicedHalves.splice(i, 1);
+  }
+
+  // Magnet
+  const pullSpeed = 0.08 + (shopUpgrades.magnet * 0.04);
+  for (let i = crystalDrops.length - 1; i >= 0; i--) {
+    const c = crystalDrops[i];
+    c.x += (cx - c.x) * pullSpeed * dt;
+    c.y += (cy - c.y) * pullSpeed * dt;
+
+    const dist = Math.hypot(c.x - cx, c.y - cy);
+    if (dist < mechaRadius + 8) {
+      crystals++;
+      crystalDrops.splice(i, 1);
+      updateHUD();
+    }
+  }
+
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i];
+    sw.r += 3.8 * dt;
+    sw.life -= 0.04 * dt;
+    if (sw.life <= 0) shockwaves.splice(i, 1);
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= p.decay * dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y += ft.vy * dt;
+    ft.life -= 0.03 * dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+}
+
+function draw() {
+  ctx.save();
+  if (screenShake > 0) {
+    ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+  }
+
+  ctx.fillStyle = isFeverActive ? '#0c0214' : '#04040e';
+  ctx.fillRect(-20, -20, screenWidth + 40, screenHeight + 40);
+
+  const cx = screenWidth / 2;
+  const cy = screenHeight / 2;
+
+  // Background Pulse Grid
+  ctx.strokeStyle = isFeverActive ? 'rgba(255, 0, 127, 0.12)' : 'rgba(0, 242, 254, 0.04)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let r = 80; r < Math.max(screenWidth, screenHeight); r += 70) {
+    ctx.moveTo(cx + r * corePulseScale, cy);
+    ctx.arc(cx, cy, r * corePulseScale, 0, Math.PI * 2);
+  }
+  ctx.stroke();
+
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Crystals
+  crystalDrops.forEach(c => {
+    ctx.fillStyle = '#ffe600';
+    ctx.beginPath();
+    ctx.moveTo(c.x, c.y - 5);
+    ctx.lineTo(c.x + 4, c.y);
+    ctx.lineTo(c.x, c.y + 5);
+    ctx.lineTo(c.x - 4, c.y);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Drones
+  drones.forEach(d => {
+    const dx = cx + Math.cos(d.angle) * d.dist;
+    const dy = cy + Math.sin(d.angle) * d.dist;
+    ctx.fillStyle = '#00f2fe';
+    ctx.beginPath(); ctx.arc(dx, dy, 3.5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Shockwaves
+  shockwaves.forEach(sw => {
+    ctx.strokeStyle = sw.color || '#00f2fe';
+    ctx.globalAlpha = sw.life;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke();
+  });
+
+  // Sliced Halves
+  slicedHalves.forEach(sh => {
+    ctx.save();
+    ctx.translate(sh.x, sh.y);
+    ctx.rotate(sh.rotation);
+    ctx.globalAlpha = sh.life;
+    ctx.fillStyle = sh.color;
+    ctx.fillRect(-sh.size / 2, -sh.size / 4, sh.size, sh.size / 2);
+    ctx.restore();
+  });
+
+  // Plasma Blade
+  if (state === 'PLAYING' || state === 'PAUSED' || state === 'COUNTDOWN' || state === 'LEVEL_UP' || state === 'GAME_OVER' || state === 'START') {
+    let bladesToDraw = [bladeAngle];
+    if (shopUpgrades.dualBlade) bladesToDraw.push(bladeAngle + Math.PI);
+
+    bladesToDraw.forEach(bAngle => {
+      const tipX = cx + Math.cos(bAngle) * bladeLength;
+      const tipY = cy + Math.sin(bAngle) * bladeLength;
+
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = isFeverActive ? '#ffe600' : '#00f2fe';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = isFeverActive ? '#ff007f' : '#00f2fe';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+    });
+  }
+
+  // Incoming Cubes
+  enemies.forEach(e => {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.rotate(e.rotation);
+
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = e.color;
+    ctx.fillRect(-e.size / 2 - 2, -e.size / 2 - 2, e.size + 4, e.size + 4);
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = e.color;
+    ctx.fillRect(-e.size / 2, -e.size / 2, e.size, e.size);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-2, -2, 4, 4);
+
+    ctx.restore();
+  });
+
+  particles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.life;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+  });
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+
+  // Çekirdek Ritim Animasyonu (Sürekli Nabız Çalar)
+  if (state === 'PLAYING' || state === 'PAUSED' || state === 'COUNTDOWN' || state === 'LEVEL_UP' || state === 'GAME_OVER' || state === 'START') {
+    const mechaColor = coreHealth > (maxHealth * 0.35) ? (isFeverActive ? '#ffe600' : '#00f2fe') : '#ff0055';
+
+    // Dış Ritim Enerji Halkası
+    ctx.strokeStyle = mechaColor;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, (mechaRadius + 8) * corePulseScale, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Gövde Halkası
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, mechaRadius * corePulseScale, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // İç Dolu Can Reaktörü
+    ctx.fillStyle = mechaColor;
+    ctx.beginPath();
+    ctx.arc(cx, cy, (mechaRadius - 4) * (coreHealth / maxHealth) * corePulseScale, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Merkez Beyaz Çekirdek Işığı
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5 * corePulseScale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  floatingTexts.forEach(ft => {
+    ctx.globalAlpha = ft.life;
+    ctx.font = 'bold 15px Segoe UI';
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x - 12, ft.y);
+  });
+
+  ctx.restore();
+}
+
+let lastTimestamp = performance.now();
+let frameCount = 0;
+let lastFpsUpdate = performance.now();
+const fpsElem = document.getElementById('fpsDisplay');
+
+function gameLoop(timestamp) {
+  let elapsedMs = timestamp - lastTimestamp;
+  lastTimestamp = timestamp;
+
+  frameCount++;
+  if (timestamp - lastFpsUpdate >= 500) {
+    fpsElem.innerText = `${Math.round((frameCount * 1000) / (timestamp - lastFpsUpdate))} FPS`;
+    frameCount = 0;
+    lastFpsUpdate = timestamp;
+  }
+
+  let dt = Math.min(elapsedMs / 16.666, 2.5);
+  update(dt);
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+document.getElementById('startScreen').classList.remove('hidden');
+document.getElementById('startScreen').classList.add('visible');
+
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
